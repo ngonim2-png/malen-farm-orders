@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scan to order – Malen Group</title>
+<link rel="icon" href="/favicon.png">
+<link rel="stylesheet" href="/style.css">
+<style>
+  body { background: #fff; }
+  .poster { max-width: 560px; margin: 0 auto; padding: 2rem 1rem; text-align: center; }
+  .poster img.logo { width: 260px; max-width: 70%; }
+  .poster h1 { font-size: 2.2rem; font-weight: 800; margin: 1rem 0 .3rem; }
+  .poster .qr { width: 340px; max-width: 90%; border: 3px solid #000; border-radius: 12px; padding: 8px; margin: 1rem auto; display: block; }
+  .poster .url { font-weight: 700; font-size: 1.05rem; word-break: break-all; }
+  .poster .bar { background: #000; color: #fff; border-radius: 8px; padding: .7rem; font-weight: 700; margin-top: 1rem; }
+</style>
+</head>
+<body>
+<div class="poster">
+  <div class="brand big"><img src="/icon.jpg" alt=""><span><b>Malen</b><i>Group</i><small>Sierra Leone</small></span></div>
+  <h1>Scan to order fresh produce</h1>
+  <p id="items"></p>
+  <img class="qr" src="/qr.png?size=900" alt="QR code to the Malen Group shop">
+  <p class="url" id="url"></p>
+  <div class="bar">Delivery: Friday · Saturday · Sunday &nbsp;|&nbsp; Farm open daily</div>
+  <div class="no-print" style="margin-top:1.5rem;display:flex;gap:.5rem;justify-content:center;flex-wrap:wrap">
+    <button class="btn" onclick="window.print()">Print poster</button>
+    <a class="btn ghost" href="/qr.png?size=1200&download=1">Download QR image</a>
+    <a class="btn ghost" href="/">Go to shop</a>
+  </div>
+</div>
+<script>fetch('/api/shop').then(r => r.json()).then(d => document.getElementById('items').textContent = d.products.filter(p => p.available).map(p => p.name).join(' · '));
+fetch('/api/links').then(r => r.json()).then(l => document.getElementById('url').textContent = l.shop.replace(/^https?:\/\//, '').replace(/\/$/, ''));</script>
+</body>
+</html>

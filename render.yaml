@@ -1,0 +1,27 @@
+services:
+  - type: web
+    name: malen-farm-orders
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: "20"
+      - key: ADMIN_USERNAME
+        value: admin
+      - key: ADMIN_PASSWORD
+        sync: false          # you type this in on Render when deploying
+      - key: ADMIN_WHATSAPP
+        sync: false          # e.g. 23276123456 (can also be changed later in Admin > Settings)
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: DATABASE_URL
+        fromDatabase:
+          name: malen-farm-db
+          property: connectionString
+
+databases:
+  - name: malen-farm-db
+    plan: free

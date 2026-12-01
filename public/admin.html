@@ -1,0 +1,318 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Admin – Malen Group Orders</title>
+<link rel="icon" href="/favicon.png">
+<meta name="theme-color" content="#0a0a0a">
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="top"><div class="inner">
+  <a href="/admin" class="brand"><img src="/icon.jpg" alt=""><span><b>Malen</b><i>Group</i><small>Sierra Leone</small></span></a>
+  <span class="tag">Admin</span>
+  <div class="spacer"></div>
+  <a class="btn ghost small hidden" id="viewShop" href="/" target="_blank">View shop</a>
+  <button class="btn small hidden" id="logout">Log out</button>
+</div></header>
+
+<!-- login -->
+<main class="wrap hidden" id="loginView" style="max-width:400px">
+  <form class="card" id="loginForm">
+    <h2>Admin log in</h2>
+    <label for="u">Username</label><input id="u" autocomplete="username" value="admin">
+    <label for="p">Password</label><input id="p" type="password" autocomplete="current-password">
+    <div id="loginErr" class="error hidden"></div>
+    <button class="btn block" style="margin-top:1rem">Log in</button>
+  </form>
+</main>
+
+<!-- dashboard -->
+<main class="wrap hidden" id="appView">
+  <div class="tabs" id="tabs" style="margin-bottom:1rem">
+    <button data-t="orders" class="on">Orders <span class="count" id="newCount">0</span></button>
+    <button data-t="products">Prices &amp; stock</button>
+    <button data-t="settings">Settings</button>
+    <button data-t="links">QR code &amp; links</button>
+  </div>
+
+  <section id="t-orders">
+    <div class="stats" id="stats"></div>
+    <div class="filters">
+      <select id="fStatus">
+        <option value="open">Open orders</option><option value="new">New (unconfirmed)</option><option value="confirmed">Confirmed</option>
+        <option value="out_for_delivery">Out for delivery</option><option value="ready_for_pickup">Ready for pick-up</option>
+        <option value="completed">Completed</option><option value="cancelled">Cancelled</option><option value="all">All orders</option>
+      </select>
+      <select id="fDate"><option value="">All dates</option></select>
+      <input id="fSearch" placeholder="Search name, phone, order no.">
+      <button class="btn ghost small" id="packList">Packing list</button>
+      <span class="muted" id="lastSync"></span>
+    </div>
+    <div id="packBox" class="card hidden" style="margin-bottom:1rem"></div>
+    <div id="orders"></div>
+  </section>
+
+  <section id="t-products" class="hidden">
+    <div class="card">
+      <p class="section-title">Prices &amp; stock</p>
+      <p class="muted" style="margin-top:-.4rem">Change a price or stock and press <b>Save</b>. Switch “In stock” off to hide an item from ordering. Leave “Qty available” empty for no limit.</p>
+      <div class="table-scroll"><table>
+        <thead><tr><th>Photo</th><th>Produce</th><th>Price (Le)</th><th>Per</th><th>In stock</th><th>Qty available</th><th>Note</th><th></th></tr></thead>
+        <tbody id="prodRows"></tbody>
+      </table></div>
+      <p class="section-title" style="margin-top:1.5rem">Add new produce</p>
+      <form id="addForm" class="filters">
+        <input id="nName" placeholder="Name, e.g. Okra" required style="flex:2;min-width:160px">
+        <input id="nPrice" type="number" min="0" step="any" placeholder="Price (Le)" required style="width:120px">
+        <select id="nUnit"><option value="kg">kilo</option><option value="bundle">bundle</option><option value="head">head</option><option value="piece">piece</option><option value="bag">bag</option></select>
+        <button class="btn small">Add</button>
+      </form>
+    </div>
+  </section>
+
+  <section id="t-settings" class="hidden">
+    <form class="card" id="setForm" style="max-width:640px">
+      <p class="section-title">Settings</p>
+      <label>Admin WhatsApp number (customers send orders here)</label>
+      <input id="s_whatsapp_number" placeholder="e.g. 076 123 456 or +232 76 123 456">
+      <p class="muted" id="autoWa"></p>
+      <label>Message shown at top of shop</label>
+      <textarea id="s_delivery_note"></textarea>
+      <label>Delivery time slots (one per line) – Fridays, Saturdays, Sundays</label>
+      <textarea id="s_delivery_slots" rows="4"></textarea>
+      <label>Farm pick-up time slots (one per line) – any day</label>
+      <textarea id="s_pickup_slots" rows="3"></textarea>
+      <label>Farm location (shown for pick-up)</label>
+      <input id="s_farm_location" placeholder="e.g. Malen Farm, Waterloo Road">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:1rem">
+        <div><label>Delivery fee (Le, 0 = free)</label><input id="s_delivery_fee" type="number" min="0" step="any"></div>
+        <div><label>Minimum order (Le, 0 = none)</label><input id="s_min_order" type="number" min="0" step="any"></div>
+      </div>
+      <button class="btn" style="margin-top:1rem">Save settings</button>
+    </form>
+  </section>
+
+  <section id="t-links" class="hidden">
+    <div class="card" style="max-width:640px">
+      <p class="section-title">Shop link &amp; QR code</p>
+      <p>Customers scan this code or open the link to order.</p>
+      <img id="qrImg" alt="QR code for the shop" style="width:240px;height:240px;border:1px solid var(--grey-2);border-radius:8px">
+      <p><b>Shop link:</b> <a id="shopLink" target="_blank"></a> <button class="btn ghost small" data-copy="shopLink">Copy</button></p>
+      <p><b>Admin link:</b> <a id="adminLink" target="_blank"></a> <button class="btn ghost small" data-copy="adminLink">Copy</button></p>
+      <div class="filters">
+        <a class="btn small" href="/qr.png?size=1200&download=1">Download QR (PNG)</a>
+        <a class="btn ghost small" href="/qr" target="_blank">Printable QR poster</a>
+        <a class="btn ghost small" id="shareWa" target="_blank">Share shop link on WhatsApp</a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div id="toast" class="toast hidden"></div>
+
+<script>
+const $ = s => document.querySelector(s);
+const money = n => 'Le ' + Number(n).toLocaleString('en-US', { maximumFractionDigits: 2 });
+const unitName = u => ({ kg: 'kilo', head: 'head', bundle: 'bundle' }[u] || u);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const dayName = d => new Date(d + 'T12:00:00Z').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
+const STATUS = { new: 'New', confirmed: 'Confirmed', out_for_delivery: 'Out for delivery', ready_for_pickup: 'Ready for pick-up', completed: 'Completed', cancelled: 'Cancelled' };
+let orders = [], products = [], knownIds = null;
+
+function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.remove('hidden'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.add('hidden'), 2500); }
+async function api(url, opts = {}) {
+  const r = await fetch(url, { ...opts, headers: { 'Content-Type': 'application/json' }, body: opts.body ? JSON.stringify(opts.body) : undefined });
+  if (r.status === 401) { showLogin(); throw new Error('login'); }
+  const j = await r.json(); if (!r.ok) { toast(j.error || 'Error'); throw new Error(j.error); } return j;
+}
+function showLogin() { $('#loginView').classList.remove('hidden'); $('#appView').classList.add('hidden'); $('#logout').classList.add('hidden'); $('#viewShop').classList.add('hidden'); }
+function showApp() { $('#loginView').classList.add('hidden'); $('#appView').classList.remove('hidden'); $('#logout').classList.remove('hidden'); $('#viewShop').classList.remove('hidden'); loadOrders(); loadProducts(); loadSettings(); loadLinks(); }
+
+$('#loginForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const r = await fetch('/api/admin/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: $('#u').value, password: $('#p').value }) });
+  const j = await r.json();
+  if (!r.ok) { $('#loginErr').textContent = j.error; $('#loginErr').classList.remove('hidden'); return; }
+  $('#p').value = ''; showApp();
+});
+$('#logout').onclick = async () => { await fetch('/api/admin/logout', { method: 'POST' }); showLogin(); };
+$('#tabs').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('on', x === b));
+  ['orders', 'products', 'settings', 'links'].forEach(t => $('#t-' + t).classList.toggle('hidden', t !== b.dataset.t));
+});
+
+// ---------------- orders
+function beep() { try { const c = new (window.AudioContext || window.webkitAudioContext)(); const o = c.createOscillator(); o.frequency.value = 880; o.connect(c.destination); o.start(); setTimeout(() => { o.stop(); c.close(); }, 250); } catch (e) {} }
+async function loadOrders() {
+  try { orders = await api('/api/admin/orders'); } catch (e) { return; }
+  const ids = new Set(orders.map(o => o.id));
+  if (knownIds && orders.some(o => !knownIds.has(o.id))) { beep(); toast('New order received!'); }
+  knownIds = ids;
+  const fresh = orders.filter(o => o.status === 'new').length;
+  $('#newCount').textContent = fresh; document.title = (fresh ? `(${fresh}) ` : '') + 'Admin – Malen Group Orders';
+  const dates = [...new Set(orders.filter(o => o.status !== 'cancelled').map(o => o.date))].sort();
+  const cur = $('#fDate').value;
+  $('#fDate').innerHTML = '<option value="">All dates</option>' + dates.map(d => `<option value="${d}">${dayName(d)}</option>`).join('');
+  $('#fDate').value = dates.includes(cur) ? cur : '';
+  $('#lastSync').textContent = 'Updated ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  renderOrders();
+}
+function filtered() {
+  const st = $('#fStatus').value, d = $('#fDate').value, q = $('#fSearch').value.trim().toLowerCase();
+  return orders.filter(o =>
+    (st === 'all' || (st === 'open' ? !['completed', 'cancelled'].includes(o.status) : o.status === st)) &&
+    (!d || o.date === d) &&
+    (!q || [o.ref, o.customer_name, o.phone, o.address].join(' ').toLowerCase().includes(q)));
+}
+function renderOrders() {
+  const today = new Date().toISOString().slice(0, 10);
+  const active = orders.filter(o => o.status !== 'cancelled');
+  const upcoming = active.filter(o => o.date >= today && o.status !== 'completed');
+  $('#stats').innerHTML = `
+    <div class="stat"><b>${orders.filter(o => o.status === 'new').length}</b><span>Awaiting confirmation</span></div>
+    <div class="stat"><b>${upcoming.length}</b><span>Upcoming orders</span></div>
+    <div class="stat"><b>${money(upcoming.reduce((a, o) => a + o.total, 0))}</b><span>Upcoming value</span></div>
+    <div class="stat"><b>${money(active.filter(o => o.status === 'completed').reduce((a, o) => a + o.total, 0))}</b><span>Completed sales</span></div>`;
+  const list = filtered();
+  $('#orders').innerHTML = list.length ? list.map(o => `
+    <div class="order ${o.status === 'new' ? 'new' : ''}" data-id="${o.id}">
+      <div class="head">
+        <span class="ref">${esc(o.ref)} · ${esc(o.customer_name)}</span>
+        <span class="status ${o.status}">${STATUS[o.status]}</span>
+      </div>
+      <div class="meta">
+        <div><b>${o.fulfilment === 'delivery' ? 'Delivery' : 'Farm pick-up'}:</b> ${dayName(o.date)}, ${esc(o.time_slot)}</div>
+        <div><b>Phone:</b> <a href="tel:${esc(o.phone)}">${esc(o.phone)}</a></div>
+        ${o.address ? `<div style="grid-column:1/-1"><b>Address:</b> ${esc(o.address)}</div>` : ''}
+        ${o.notes ? `<div style="grid-column:1/-1"><b>Customer note:</b> ${esc(o.notes)}</div>` : ''}
+        <div class="muted">Placed ${new Date(o.created_at).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}${o.confirmed_at ? ' · confirmed ' + new Date(o.confirmed_at).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' }) : ''}</div>
+      </div>
+      <div class="items">
+        ${o.items.map(i => `<div class="row" style="display:flex;justify-content:space-between"><span>${esc(i.name)} × ${i.qty} ${unitName(i.unit)}${i.qty == 1 ? '' : 's'}</span><span>${money(i.subtotal)}</span></div>`).join('')}
+        ${o.delivery_fee ? `<div style="display:flex;justify-content:space-between"><span>Delivery fee</span><span>${money(o.delivery_fee)}</span></div>` : ''}
+        <div style="display:flex;justify-content:space-between;font-weight:800;border-top:1px solid var(--grey-3);margin-top:.3rem;padding-top:.3rem"><span>Total</span><span>${money(o.total)}</span></div>
+      </div>
+      <div class="actions">
+        ${o.status === 'new' ? `<a class="btn small" data-act="confirm" href="${o.wa_confirm}" target="_blank" rel="noopener">✓ Confirm on WhatsApp</a>` : ''}
+        <a class="btn ghost small" href="${o.wa_chat}" target="_blank" rel="noopener">WhatsApp customer</a>
+        <select data-act="status" style="width:auto">${Object.entries(STATUS).map(([k, v]) => `<option value="${k}" ${k === o.status ? 'selected' : ''}>${v}</option>`).join('')}</select>
+        <input data-act="note" placeholder="Private note" value="${esc(o.admin_note || '')}" style="flex:1;min-width:140px">
+      </div>
+    </div>`).join('') : '<div class="card muted">No orders match.</div>';
+}
+['#fStatus', '#fDate'].forEach(s => $(s).addEventListener('change', renderOrders));
+$('#fSearch').addEventListener('input', renderOrders);
+$('#orders').addEventListener('click', async e => {
+  const a = e.target.closest('[data-act="confirm"]'); if (!a) return;
+  const id = a.closest('.order').dataset.id;   // link opens WhatsApp in a new tab; mark confirmed here
+  await api('/api/admin/orders/' + id, { method: 'PATCH', body: { status: 'confirmed' } });
+  toast('Marked as confirmed'); loadOrders();
+});
+$('#orders').addEventListener('change', async e => {
+  const el = e.target, id = el.closest('.order')?.dataset.id; if (!id) return;
+  if (el.dataset.act === 'status') { await api('/api/admin/orders/' + id, { method: 'PATCH', body: { status: el.value } }); toast('Status updated'); loadOrders(); loadProducts(); }
+  if (el.dataset.act === 'note') { await api('/api/admin/orders/' + id, { method: 'PATCH', body: { admin_note: el.value } }); toast('Note saved'); }
+});
+$('#packList').onclick = () => {
+  const box = $('#packBox');
+  if (!box.classList.contains('hidden')) { box.classList.add('hidden'); return; }
+  const list = filtered().filter(o => o.status !== 'cancelled'); const tot = {};
+  list.forEach(o => o.items.forEach(i => { const k = i.name + '|' + i.unit; tot[k] = (tot[k] || 0) + i.qty; }));
+  box.innerHTML = `<p class="section-title">Packing list – ${list.length} order(s)${$('#fDate').value ? ' for ' + dayName($('#fDate').value) : ''}</p>` +
+    (Object.keys(tot).length ? Object.entries(tot).map(([k, q]) => { const [n, u] = k.split('|'); return `<div style="display:flex;justify-content:space-between;padding:.2rem 0"><span>${esc(n)}</span><b>${q} ${unitName(u)}${q == 1 ? '' : 's'}</b></div>`; }).join('') : '<p class="muted">Nothing to pack.</p>') +
+    `<button class="btn ghost small" style="margin-top:.6rem" onclick="window.print()">Print</button>`;
+  box.classList.remove('hidden');
+};
+
+// ---------------- products
+async function loadProducts() {
+  try { products = await api('/api/admin/products'); } catch (e) { return; }
+  $('#prodRows').innerHTML = products.map(p => `
+    <tr data-id="${p.id}">
+      <td><div class="photo-cell"><div class="thumb">${p.image_url ? `<img src="${p.image_url}" alt="">` : esc(p.name.charAt(0))}</div>
+        <div><label>${p.image_url ? 'Change' : 'Add photo'}<input type="file" accept="image/*" data-act="photo"></label>${p.image_url ? `<br><label data-act="nophoto">Remove</label>` : ''}</div></div></td>
+      <td><input data-f="name" value="${esc(p.name)}" style="min-width:150px"></td>
+      <td><input data-f="price" type="number" min="0" step="any" value="${p.price}" style="width:100px"></td>
+      <td><select data-f="unit" style="width:auto">${['kg', 'bundle', 'head', 'piece', 'bag'].concat(['kg', 'bundle', 'head', 'piece', 'bag'].includes(p.unit) ? [] : [p.unit]).map(u => `<option value="${esc(u)}" ${u === p.unit ? 'selected' : ''}>${esc(unitName(u))}</option>`).join('')}</select></td>
+      <td><label class="toggle"><input type="checkbox" data-f="in_stock" ${p.in_stock ? 'checked' : ''}><span></span></label></td>
+      <td><input data-f="stock_qty" type="number" min="0" step="0.5" value="${p.stock_qty ?? ''}" placeholder="no limit" style="width:100px"></td>
+      <td><input data-f="description" value="${esc(p.description || '')}" placeholder="optional" style="min-width:120px"></td>
+      <td style="white-space:nowrap"><button class="btn small" data-act="save">Save</button> <button class="btn ghost small" data-act="del" title="Delete">✕</button></td>
+    </tr>`).join('');
+}
+$('#prodRows').addEventListener('click', async e => {
+  const b = e.target.closest('button'); if (!b) return; const tr = b.closest('tr'), id = tr.dataset.id;
+  if (b.dataset.act === 'save') {
+    const v = f => tr.querySelector(`[data-f="${f}"]`);
+    await api('/api/admin/products/' + id, { method: 'PATCH', body: { name: v('name').value, price: v('price').value, unit: v('unit').value, in_stock: v('in_stock').checked, stock_qty: v('stock_qty').value, description: v('description').value } });
+    toast('Saved'); loadProducts();
+  }
+  if (b.dataset.act === 'del' && confirm('Delete this product? Past orders are kept.')) { await api('/api/admin/products/' + id, { method: 'DELETE' }); toast('Deleted'); loadProducts(); }
+});
+// shrink photos on the phone before uploading (max 800px wide JPEG)
+function resizeImage(file) {
+  return new Promise((ok, fail) => {
+    const img = new Image(); img.onerror = () => fail(new Error('Could not read that photo'));
+    img.onload = () => {
+      const scale = Math.min(1, 800 / img.width); const c = document.createElement('canvas');
+      c.width = Math.round(img.width * scale); c.height = Math.round(img.height * scale);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(img.src);
+      ok(c.toDataURL('image/jpeg', 0.8));
+    };
+    img.src = URL.createObjectURL(file);
+  });
+}
+$('#prodRows').addEventListener('click', async e => {
+  if (!e.target.closest('[data-act="nophoto"]')) return;
+  if (!confirm('Remove this photo?')) return;
+  await api('/api/admin/products/' + e.target.closest('tr').dataset.id, { method: 'PATCH', body: { image: '' } });
+  toast('Photo removed'); loadProducts();
+});
+$('#prodRows').addEventListener('change', async e => {   // photo upload + stock switch save instantly
+  if (e.target.dataset.act === 'photo' && e.target.files[0]) {
+    toast('Uploading photo…');
+    try { const image = await resizeImage(e.target.files[0]);
+      await api('/api/admin/products/' + e.target.closest('tr').dataset.id, { method: 'PATCH', body: { image } });
+      toast('Photo saved'); loadProducts();
+    } catch (err) { toast(err.message); }
+    return;
+  }
+  if (e.target.dataset.f !== 'in_stock') return;
+  await api('/api/admin/products/' + e.target.closest('tr').dataset.id, { method: 'PATCH', body: { in_stock: e.target.checked } });
+  toast(e.target.checked ? 'Now in stock' : 'Marked out of stock');
+});
+$('#addForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  await api('/api/admin/products', { method: 'POST', body: { name: $('#nName').value, price: $('#nPrice').value, unit: $('#nUnit').value } });
+  e.target.reset(); toast('Added'); loadProducts();
+});
+
+// ---------------- settings & links
+const SKEYS = ['whatsapp_number', 'delivery_note', 'delivery_slots', 'pickup_slots', 'farm_location', 'delivery_fee', 'min_order'];
+async function loadSettings() {
+  let s; try { s = await api('/api/admin/settings'); } catch (e) { return; }
+  SKEYS.forEach(k => $('#s_' + k).value = s[k] ?? '');
+  $('#autoWa').textContent = s.auto_whatsapp ? 'Automatic WhatsApp alerts are ON – you get a message for every new order.' : 'Customers send each order to this number from their own WhatsApp. (Automatic alerts can be switched on with CALLMEBOT_APIKEY – see README.)';
+}
+$('#setForm').addEventListener('submit', async e => {
+  e.preventDefault(); const body = {}; SKEYS.forEach(k => body[k] = $('#s_' + k).value);
+  await api('/api/admin/settings', { method: 'PUT', body }); toast('Settings saved');
+});
+async function loadLinks() {
+  const l = await (await fetch('/api/links')).json();
+  $('#shopLink').href = $('#shopLink').textContent = l.shop;
+  $('#adminLink').href = $('#adminLink').textContent = l.admin;
+  $('#qrImg').src = '/qr.png?size=480';
+  $('#shareWa').href = 'https://wa.me/?text=' + encodeURIComponent('Order fresh vegetables from Malen Group – delivery Fri, Sat & Sun: ' + l.shop);
+}
+document.addEventListener('click', e => { const b = e.target.closest('[data-copy]'); if (b) { navigator.clipboard.writeText($('#' + b.dataset.copy).textContent).then(() => toast('Copied')); } });
+
+fetch('/api/admin/me').then(r => r.ok ? showApp() : showLogin());
+setInterval(() => { if (!$('#appView').classList.contains('hidden') && document.activeElement?.dataset?.act !== 'note') loadOrders(); }, 20000);
+</script>
+</body>
+</html>

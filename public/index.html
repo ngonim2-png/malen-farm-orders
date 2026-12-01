@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Malen Group – Fresh Farm Produce</title>
+<meta name="description" content="Order fresh vegetables from the Malen Group farm, Sierra Leone. Delivery Friday, Saturday and Sunday.">
+<link rel="icon" href="/favicon.png">
+<link rel="apple-touch-icon" href="/icon.jpg">
+<meta name="theme-color" content="#0a0a0a">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="top"><div class="inner">
+  <a href="/" class="brand"><img src="/icon.jpg" alt=""><span><b>Malen</b><i>Group</i><small>Sierra Leone</small></span></a>
+  <div class="spacer"></div>
+  <span class="tag">Fresh from the farm</span>
+</div></header>
+
+<section class="hero"><div class="inner">
+  <h1>Order fresh farm produce</h1>
+  <p id="note">Deliveries run on Fridays, Saturdays and Sundays. The farm is open daily for pick-up.</p>
+  <div class="days"><span class="chip solid">Delivery: Fri · Sat · Sun</span><span class="chip">Farm open daily</span></div>
+</div></section>
+
+<main class="wrap">
+  <div class="grid">
+    <div>
+      <p class="section-title">1 · Choose your produce</p>
+      <div id="products" class="products"><p class="muted">Loading…</p></div>
+    </div>
+
+    <aside class="sticky-side" id="checkout">
+      <form class="card" id="form" autocomplete="on" novalidate>
+        <p class="section-title">2 · Your basket</p>
+        <div class="basket" id="basket"><p class="muted">Add items to start your order.</p></div>
+
+        <p class="section-title" style="margin-top:1.2rem">3 · Delivery or pick-up</p>
+        <div class="seg" id="mode">
+          <button type="button" data-v="delivery" class="on">Delivery</button>
+          <button type="button" data-v="pickup">Farm pick-up</button>
+        </div>
+        <p class="muted" id="modeHint" style="margin:.5rem 0 0"></p>
+
+        <label>Preferred date</label>
+        <div class="dates" id="dates"></div>
+        <label>Preferred time</label>
+        <div class="slots" id="slots"></div>
+
+        <p class="section-title" style="margin-top:1.2rem">4 · Your details</p>
+        <label for="name">Full name</label>
+        <input id="name" name="name" autocomplete="name" required>
+        <label for="phone">Phone / WhatsApp number</label>
+        <input id="phone" name="tel" type="tel" inputmode="tel" autocomplete="tel" placeholder="e.g. 076 123 456" required>
+        <div id="addrWrap">
+          <label for="address">Delivery address</label>
+          <textarea id="address" name="address" autocomplete="street-address" placeholder="House number, street, area, landmark"></textarea>
+        </div>
+        <label for="notes">Notes (optional)</label>
+        <textarea id="notes" placeholder="Anything we should know?"></textarea>
+
+        <div id="err" class="error hidden"></div>
+        <button class="btn block" id="submit" style="margin-top:1rem" type="submit">Place order</button>
+        <p class="muted" style="margin:.6rem 0 0;text-align:center">You'll then send your order to us on WhatsApp so we can confirm it.</p>
+      </form>
+    </aside>
+  </div>
+</main>
+
+<div class="mobile-bar" id="mbar"><span><b id="mtotal">Le 0</b> · <span id="mcount">0 items</span></span><a class="btn small" href="#checkout">Checkout</a></div>
+
+<footer>Malen Group · Sierra Leone<br><a href="/qr">Share this shop (QR code)</a></footer>
+
+<script>
+const $ = s => document.querySelector(s);
+const money = n => 'Le ' + Number(n).toLocaleString('en-US', { maximumFractionDigits: 2 });
+const unitName = u => ({ kg: 'kilo', head: 'head', bundle: 'bundle' }[u] || u);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+let shop, cart = {}, mode = 'delivery', date = null, slot = null;
+
+try { const saved = JSON.parse(localStorage.getItem('mg_customer') || '{}'); ['name', 'phone', 'address'].forEach(k => saved[k] && ($('#' + k).value = saved[k])); } catch (e) {}
+
+async function load() {
+  shop = await (await fetch('/api/shop')).json();
+  if (shop.settings.delivery_note) $('#note').textContent = shop.settings.delivery_note;
+  renderProducts(); renderMode(); renderBasket();
+}
+
+function step(p) { return p.unit === 'kg' ? 0.5 : 1; }
+function renderProducts() {
+  $('#products').innerHTML = shop.products.map(p => {
+    const q = cart[p.id] || 0;
+    const left = p.available && p.stock_qty !== null ? `<span class="badge">${p.stock_qty} left</span>` : '';
+    return `<div class="prod ${q ? 'has' : ''} ${p.available ? '' : 'out'}" data-id="${p.id}">
+      <div class="photo">${p.image_url ? `<img src="${p.image_url}" alt="${esc(p.name)}" loading="lazy">` : `<span>${esc(p.name.charAt(0))}</span>`}</div>
+      <div class="name">${esc(p.name)}</div>
+      ${p.description ? `<div class="desc">${esc(p.description)}</div>` : ''}
+      <div class="price">${money(p.price)} <small>per ${esc(unitName(p.unit))}</small></div>
+      <div>${p.available ? left : '<span class="badge dark">Out of stock</span>'}</div>
+      ${p.available ? `<div class="stepper">
+        <button type="button" data-d="-1" aria-label="Less">−</button>
+        <input type="number" inputmode="decimal" min="0" step="${step(p)}" value="${q || ''}" placeholder="0" aria-label="Quantity of ${esc(p.name)}">
+        <button type="button" data-d="1" aria-label="More">+</button></div>` : ''}
+    </div>`;
+  }).join('') || '<p class="muted">No produce listed right now.</p>';
+}
+function setQty(id, q) {
+  const p = shop.products.find(x => x.id == id); if (!p) return;
+  q = Math.max(0, Math.round(q / step(p)) * step(p));
+  if (p.stock_qty !== null) q = Math.min(q, p.stock_qty);
+  if (q) cart[id] = q; else delete cart[id];
+  const card = document.querySelector(`.prod[data-id="${id}"]`);
+  card.classList.toggle('has', !!q); card.querySelector('input').value = q || '';
+  renderBasket();
+}
+$('#products').addEventListener('click', e => {
+  const b = e.target.closest('button[data-d]'); if (!b) return;
+  const id = b.closest('.prod').dataset.id; const p = shop.products.find(x => x.id == id);
+  setQty(id, (cart[id] || 0) + Number(b.dataset.d) * step(p));
+});
+$('#products').addEventListener('change', e => { if (e.target.matches('input')) setQty(e.target.closest('.prod').dataset.id, Number(e.target.value) || 0); });
+
+function totals() {
+  const items = Object.entries(cart).map(([id, qty]) => { const p = shop.products.find(x => x.id == id); return { ...p, qty, sub: p.price * qty }; });
+  const subtotal = items.reduce((a, i) => a + i.sub, 0);
+  const fee = mode === 'delivery' && items.length ? shop.settings.delivery_fee : 0;
+  return { items, subtotal, fee, total: subtotal + fee };
+}
+function renderBasket() {
+  const t = totals();
+  $('#basket').innerHTML = t.items.length ? t.items.map(i =>
+    `<div class="row"><span>${esc(i.name)} <span class="muted">× ${i.qty} ${unitName(i.unit)}${i.qty == 1 ? '' : 's'}</span></span><b>${money(i.sub)}</b></div>`).join('') +
+    (t.fee ? `<div class="row"><span>Delivery fee</span><b>${money(t.fee)}</b></div>` : '') +
+    `<div class="row total"><span>Total</span><span>${money(t.total)}</span></div>`
+    : '<p class="muted">Add items to start your order.</p>';
+  $('#mtotal').textContent = money(t.total);
+  const n = t.items.length; $('#mcount').textContent = n + (n === 1 ? ' item' : ' items');
+}
+
+function renderMode() {
+  document.querySelectorAll('#mode button').forEach(b => b.classList.toggle('on', b.dataset.v === mode));
+  $('#addrWrap').classList.toggle('hidden', mode !== 'delivery');
+  const loc = shop.settings.farm_location;
+  $('#modeHint').textContent = mode === 'delivery' ? 'We deliver on Fridays, Saturdays and Sundays.' : 'The farm is open every day.' + (loc ? ' Location: ' + loc : '');
+  const list = shop.dates[mode];
+  if (!list.includes(date)) date = null;
+  $('#dates').innerHTML = list.map(d => {
+    const dt = new Date(d + 'T12:00:00Z');
+    return `<button type="button" class="date ${d === date ? 'on' : ''}" data-d="${d}"><b>${dt.toLocaleDateString('en-GB', { weekday: 'short', timeZone: 'UTC' })}</b><span>${dt.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' })}</span></button>`;
+  }).join('');
+  const slots = mode === 'delivery' ? shop.settings.delivery_slots : shop.settings.pickup_slots;
+  if (!slots.includes(slot)) slot = null;
+  $('#slots').innerHTML = slots.map(s => `<button type="button" class="slot ${s === slot ? 'on' : ''}">${esc(s)}</button>`).join('');
+  renderBasket();
+}
+$('#mode').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { mode = b.dataset.v; renderMode(); } });
+$('#dates').addEventListener('click', e => { const b = e.target.closest('.date'); if (b) { date = b.dataset.d; renderMode(); } });
+$('#slots').addEventListener('click', e => { const b = e.target.closest('.slot'); if (b) { slot = b.textContent; renderMode(); } });
+
+function showErr(m) { const el = $('#err'); el.textContent = m; el.classList.remove('hidden'); el.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
+$('#form').addEventListener('submit', async e => {
+  e.preventDefault(); $('#err').classList.add('hidden');
+  const t = totals();
+  if (!t.items.length) return showErr('Please add at least one item to your basket.');
+  if (!date) return showErr(mode === 'delivery' ? 'Please choose a delivery day (Friday, Saturday or Sunday).' : 'Please choose a pick-up day.');
+  if (!slot) return showErr('Please choose your preferred time.');
+  const body = {
+    customer_name: $('#name').value, phone: $('#phone').value, address: $('#address').value, notes: $('#notes').value,
+    fulfilment: mode, date, time_slot: slot, items: t.items.map(i => ({ id: i.id, qty: i.qty })),
+  };
+  const btn = $('#submit'); btn.disabled = true; btn.textContent = 'Placing order…';
+  try {
+    const r = await fetch('/api/orders', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const j = await r.json();
+    if (!r.ok) { showErr(j.error || 'Could not place order.'); if (/stock|left/.test(j.error || '')) load(); return; }
+    try { localStorage.setItem('mg_customer', JSON.stringify({ name: body.customer_name, phone: body.phone, address: body.address })); } catch (e) {}
+    location.href = '/order/' + j.ref + '?new=1';
+  } catch (err) { showErr('Network problem – please check your connection and try again.'); }
+  finally { btn.disabled = false; btn.textContent = 'Place order'; }
+});
+load();
+</script>
+</body>
+</html>
